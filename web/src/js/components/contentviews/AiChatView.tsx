@@ -37,7 +37,6 @@ function parseAiChatContent(text: string): {
     let currentContent: string[] = [];
 
     for (const line of lines) {
-        // Metadata lines
         if (line.startsWith("Provider: ")) {
             metadata.provider = line.slice("Provider: ".length);
             continue;
@@ -94,13 +93,11 @@ function parseAiChatContent(text: string): {
             continue;
         }
 
-        // Accumulate content
         if (currentRole) {
             currentContent.push(line);
         }
     }
 
-    // Flush last message
     if (currentRole) {
         messages.push({
             role: currentRole,
@@ -181,15 +178,23 @@ export default function AiChatView({
     return (
         <div className="ai-chat-container">
             <div className="ai-chat-toolbar">
-                <span className="ai-chat-provider-badge">{metadata.provider}</span>
+                <span className="ai-chat-provider-badge">
+                    {metadata.provider}
+                </span>
                 {metadata.model && (
-                    <span className="ai-chat-model-badge">{metadata.model}</span>
+                    <span className="ai-chat-model-badge">
+                        {metadata.model}
+                    </span>
                 )}
                 {metadata.tokens && (
-                    <span className="ai-chat-token-badge">{metadata.tokens}</span>
+                    <span className="ai-chat-token-badge">
+                        {metadata.tokens}
+                    </span>
                 )}
                 {metadata.streamed && (
-                    <span className="ai-chat-streamed-badge">Streamed</span>
+                    <span className="ai-chat-streamed-badge">
+                        Streamed
+                    </span>
                 )}
                 <label className="ai-chat-markdown-toggle">
                     <input

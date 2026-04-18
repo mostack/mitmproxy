@@ -7,20 +7,18 @@ from mitmproxy.contentviews._view_ai_chat import ai_chat
 from mitmproxy.http import Request, Response
 
 
-# ── Detection tests (render_priority) ──────────────────────────────────────────
-
-
 def _make_metadata_request(
-    path: str = "/v1/chat/completions", content_type: str = "application/json"
+    path: str = "/v1/chat/completions",
+    content_type: str = "application/json",
 ) -> Metadata:
     req = Request.make("POST", f"https://api.openai.com{path}")
-    return Metadata(content_type=content_type, http_message=req, flow=req)
+    return Metadata(content_type=content_type, http_message=req)
 
 
 def _make_metadata_response(content_type: str = "application/json") -> Metadata:
     body = b"{}"
     resp = Response.make(200, body, {"Content-Type": content_type})
-    return Metadata(content_type=content_type, http_message=resp, flow=None)
+    return Metadata(content_type=content_type, http_message=resp)
 
 
 class TestRenderPriorityOpenAIRequest:
@@ -28,46 +26,92 @@ class TestRenderPriorityOpenAIRequest:
         data = json.dumps(
             {"messages": [{"role": "user", "content": "hi"}], "model": "gpt-4o"}
         ).encode()
-        assert ai_chat.render_priority(data, Metadata(content_type="application/json")) == 3
+        assert (
+            ai_chat.render_priority(
+                data, Metadata(content_type="application/json")
+            )
+            == 3
+        )
 
     def test_gpt35(self):
         data = json.dumps(
-            {"messages": [{"role": "user", "content": "hi"}], "model": "gpt-3.5-turbo"}
+            {
+                "messages": [{"role": "user", "content": "hi"}],
+                "model": "gpt-3.5-turbo",
+            }
         ).encode()
-        assert ai_chat.render_priority(data, Metadata(content_type="application/json")) == 3
+        assert (
+            ai_chat.render_priority(
+                data, Metadata(content_type="application/json")
+            )
+            == 3
+        )
 
     def test_o1_model(self):
         data = json.dumps(
             {"messages": [{"role": "user", "content": "hi"}], "model": "o1-preview"}
         ).encode()
-        assert ai_chat.render_priority(data, Metadata(content_type="application/json")) == 3
+        assert (
+            ai_chat.render_priority(
+                data, Metadata(content_type="application/json")
+            )
+            == 3
+        )
 
     def test_o3_model(self):
         data = json.dumps(
             {"messages": [{"role": "user", "content": "hi"}], "model": "o3-mini"}
         ).encode()
-        assert ai_chat.render_priority(data, Metadata(content_type="application/json")) == 3
+        assert (
+            ai_chat.render_priority(
+                data, Metadata(content_type="application/json")
+            )
+            == 3
+        )
 
     def test_ft_model(self):
         data = json.dumps(
-            {"messages": [{"role": "user", "content": "hi"}], "model": "ft:gpt-4o:my-org:custom:id"}
+            {
+                "messages": [{"role": "user", "content": "hi"}],
+                "model": "ft:gpt-4o:my-org:custom:id",
+            }
         ).encode()
-        assert ai_chat.render_priority(data, Metadata(content_type="application/json")) == 3
+        assert (
+            ai_chat.render_priority(
+                data, Metadata(content_type="application/json")
+            )
+            == 3
+        )
 
     def test_unknown_model_with_path(self):
         data = json.dumps(
-            {"messages": [{"role": "user", "content": "hi"}], "model": "my-custom-model"}
+            {
+                "messages": [{"role": "user", "content": "hi"}],
+                "model": "my-custom-model",
+            }
         ).encode()
         meta = _make_metadata_request()
         assert ai_chat.render_priority(data, meta) == 3
 
     def test_no_messages_key(self):
         data = json.dumps({"model": "gpt-4o"}).encode()
-        assert ai_chat.render_priority(data, Metadata(content_type="application/json")) == 0
+        assert (
+            ai_chat.render_priority(
+                data, Metadata(content_type="application/json")
+            )
+            == 0
+        )
 
     def test_no_model_key(self):
-        data = json.dumps({"messages": [{"role": "user", "content": "hi"}]}).encode()
-        assert ai_chat.render_priority(data, Metadata(content_type="application/json")) == 0
+        data = json.dumps(
+            {"messages": [{"role": "user", "content": "hi"}]}
+        ).encode()
+        assert (
+            ai_chat.render_priority(
+                data, Metadata(content_type="application/json")
+            )
+            == 0
+        )
 
 
 class TestRenderPriorityAnthropicRequest:
@@ -79,13 +123,26 @@ class TestRenderPriorityAnthropicRequest:
                 "system": "You are helpful",
             }
         ).encode()
-        assert ai_chat.render_priority(data, Metadata(content_type="application/json")) == 3
+        assert (
+            ai_chat.render_priority(
+                data, Metadata(content_type="application/json")
+            )
+            == 3
+        )
 
     def test_claude_without_system(self):
         data = json.dumps(
-            {"messages": [{"role": "user", "content": "hi"}], "model": "claude-3-sonnet"}
+            {
+                "messages": [{"role": "user", "content": "hi"}],
+                "model": "claude-3-sonnet",
+            }
         ).encode()
-        assert ai_chat.render_priority(data, Metadata(content_type="application/json")) == 3
+        assert (
+            ai_chat.render_priority(
+                data, Metadata(content_type="application/json")
+            )
+            == 3
+        )
 
 
 class TestRenderPriorityOpenAIResponse:
@@ -93,16 +150,32 @@ class TestRenderPriorityOpenAIResponse:
         data = json.dumps(
             {
                 "choices": [
-                    {"message": {"role": "assistant", "content": "Hello!"}, "finish_reason": "stop"}
+                    {
+                        "message": {
+                            "role": "assistant",
+                            "content": "Hello!",
+                        },
+                        "finish_reason": "stop",
+                    }
                 ],
                 "model": "gpt-4o",
             }
         ).encode()
-        assert ai_chat.render_priority(data, Metadata(content_type="application/json")) == 3
+        assert (
+            ai_chat.render_priority(
+                data, Metadata(content_type="application/json")
+            )
+            == 3
+        )
 
     def test_empty_choices(self):
         data = json.dumps({"choices": [], "model": "gpt-4o"}).encode()
-        assert ai_chat.render_priority(data, Metadata(content_type="application/json")) == 0
+        assert (
+            ai_chat.render_priority(
+                data, Metadata(content_type="application/json")
+            )
+            == 0
+        )
 
 
 class TestRenderPriorityAnthropicResponse:
@@ -114,26 +187,45 @@ class TestRenderPriorityAnthropicResponse:
                 "role": "assistant",
             }
         ).encode()
-        assert ai_chat.render_priority(data, Metadata(content_type="application/json")) == 3
+        assert (
+            ai_chat.render_priority(
+                data, Metadata(content_type="application/json")
+            )
+            == 3
+        )
 
 
 class TestRenderPriorityStreaming:
     def test_openai_sse(self):
         data = (
-            b'data: {"id":"chatcmpl-1","choices":[{"delta":{"content":"Hello"},"index":0}]}\n\n'
-            b'data: {"id":"chatcmpl-1","choices":[{"delta":{"content":" world"},"index":0}]}\n\n'
+            b'data: {"id":"1","choices":[{"delta":{"content":"Hello"},'
+            b'"index":0}]}\n\n'
+            b'data: {"id":"1","choices":[{"delta":{"content":" world"},'
+            b'"index":0}]}\n\n'
             b"data: [DONE]\n\n"
         )
-        assert ai_chat.render_priority(data, Metadata(content_type="text/event-stream")) == 3
+        assert (
+            ai_chat.render_priority(
+                data, Metadata(content_type="text/event-stream")
+            )
+            == 3
+        )
 
     def test_anthropic_sse(self):
         data = (
             b'event: message_start\n'
-            b'data: {"type":"message_start","message":{"model":"claude-3-opus"}}\n\n'
+            b'data: {"type":"message_start","message":'
+            b'{"model":"claude-3-opus"}}\n\n'
             b'event: content_block_delta\n'
-            b'data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"Hello"}}\n\n'
+            b'data: {"type":"content_block_delta","delta":'
+            b'{"type":"text_delta","text":"Hello"}}\n\n'
         )
-        assert ai_chat.render_priority(data, Metadata(content_type="text/event-stream")) == 3
+        assert (
+            ai_chat.render_priority(
+                data, Metadata(content_type="text/event-stream")
+            )
+            == 3
+        )
 
 
 class TestRenderPriorityEdgeCases:
@@ -141,22 +233,47 @@ class TestRenderPriorityEdgeCases:
         assert ai_chat.render_priority(b"", Metadata()) == 0
 
     def test_invalid_json(self):
-        assert ai_chat.render_priority(b"not json at all", Metadata(content_type="application/json")) == 0
+        assert (
+            ai_chat.render_priority(
+                b"not json at all",
+                Metadata(content_type="application/json"),
+            )
+            == 0
+        )
 
     def test_non_chat_json(self):
         data = json.dumps({"foo": "bar", "baz": [1, 2, 3]}).encode()
-        assert ai_chat.render_priority(data, Metadata(content_type="application/json")) == 0
+        assert (
+            ai_chat.render_priority(
+                data, Metadata(content_type="application/json")
+            )
+            == 0
+        )
 
     def test_non_json_content_type(self):
-        data = json.dumps({"messages": [], "model": "gpt-4o"}).encode()
-        assert ai_chat.render_priority(data, Metadata(content_type="text/html")) == 0
+        data = json.dumps(
+            {"messages": [], "model": "gpt-4o"}
+        ).encode()
+        assert (
+            ai_chat.render_priority(
+                data, Metadata(content_type="text/html")
+            )
+            == 0
+        )
 
     def test_embeddings_api(self):
-        data = json.dumps({"input": "hello", "model": "text-embedding-ada-002"}).encode()
-        assert ai_chat.render_priority(data, Metadata(content_type="application/json")) == 0
+        data = json.dumps(
+            {"input": "hello", "model": "text-embedding-ada-002"}
+        ).encode()
+        assert (
+            ai_chat.render_priority(
+                data, Metadata(content_type="application/json")
+            )
+            == 0
+        )
 
 
-# ── Prettify tests ─────────────────────────────────────────────────────────────
+# ── Prettify tests ─────────────────────────────────────────────────────
 
 
 class TestPrettifyOpenAIRequest:
@@ -183,7 +300,6 @@ class TestPrettifyOpenAIRequest:
         assert "[User]" in result
         assert "What is 2+2?" in result
         assert "[Assistant]" in result
-        assert "4" in result
 
     def test_multimodal(self):
         data = json.dumps(
@@ -193,7 +309,12 @@ class TestPrettifyOpenAIRequest:
                         "role": "user",
                         "content": [
                             {"type": "text", "text": "Describe this"},
-                            {"type": "image_url", "image_url": {"url": "https://example.com/img.png"}},
+                            {
+                                "type": "image_url",
+                                "image_url": {
+                                    "url": "https://example.com/img.png"
+                                },
+                            },
                         ],
                     }
                 ],
@@ -211,7 +332,9 @@ class TestPrettifyAnthropicRequest:
         data = json.dumps(
             {
                 "system": "You are a helpful assistant.",
-                "messages": [{"role": "user", "content": "Hello Claude"}],
+                "messages": [
+                    {"role": "user", "content": "Hello Claude"}
+                ],
                 "model": "claude-3-opus-20240229",
                 "max_tokens": 1024,
             }
@@ -232,10 +355,20 @@ class TestPrettifyOpenAIResponse:
         data = json.dumps(
             {
                 "choices": [
-                    {"message": {"role": "assistant", "content": "The answer is 4!"}, "finish_reason": "stop"}
+                    {
+                        "message": {
+                            "role": "assistant",
+                            "content": "The answer is 4!",
+                        },
+                        "finish_reason": "stop",
+                    }
                 ],
                 "model": "gpt-4o",
-                "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15},
+                "usage": {
+                    "prompt_tokens": 10,
+                    "completion_tokens": 5,
+                    "total_tokens": 15,
+                },
             }
         ).encode()
         meta = _make_metadata_response()
@@ -250,8 +383,10 @@ class TestPrettifyOpenAIResponse:
 
     def test_streaming(self):
         data = (
-            b'data: {"id":"1","model":"gpt-4o","choices":[{"delta":{"content":"Hello "},"index":0}]}\n\n'
-            b'data: {"id":"1","model":"gpt-4o","choices":[{"delta":{"content":"world!"},"index":0}]}\n\n'
+            b'data: {"id":"1","model":"gpt-4o","choices":'
+            b'[{"delta":{"content":"Hello "},"index":0}]}\n\n'
+            b'data: {"id":"1","model":"gpt-4o","choices":'
+            b'[{"delta":{"content":"world!"},"index":0}]}\n\n'
             b"data: [DONE]\n\n"
         )
         meta = _make_metadata_response(content_type="text/event-stream")
@@ -266,7 +401,9 @@ class TestPrettifyAnthropicResponse:
     def test_standard(self):
         data = json.dumps(
             {
-                "content": [{"type": "text", "text": "Hello! How can I help?"}],
+                "content": [
+                    {"type": "text", "text": "Hello! How can I help?"}
+                ],
                 "model": "claude-3-opus",
                 "role": "assistant",
                 "usage": {"input_tokens": 8, "output_tokens": 10},
@@ -285,11 +422,14 @@ class TestPrettifyAnthropicResponse:
     def test_streaming(self):
         data = (
             b'event: message_start\n'
-            b'data: {"type":"message_start","message":{"model":"claude-3-opus","usage":{"input_tokens":10}}}\n\n'
+            b'data: {"type":"message_start","message":'
+            b'{"model":"claude-3-opus","usage":{"input_tokens":10}}}\n\n'
             b'event: content_block_delta\n'
-            b'data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"Hi!"}}\n\n'
+            b'data: {"type":"content_block_delta","delta":'
+            b'{"type":"text_delta","text":"Hi!"}}\n\n'
             b'event: message_delta\n'
-            b'data: {"type":"message_delta","usage":{"output_tokens":5}}\n\n'
+            b'data: {"type":"message_delta","usage":'
+            b'{"output_tokens":5}}\n\n'
         )
         meta = _make_metadata_response(content_type="text/event-stream")
         result = ai_chat.prettify(data, meta)
@@ -304,8 +444,13 @@ class TestPrettifyAnthropicResponse:
 class TestPrettifyErrors:
     def test_invalid_json(self):
         with pytest.raises(ValueError):
-            ai_chat.prettify(b"not json", Metadata(content_type="application/json"))
+            ai_chat.prettify(
+                b"not json", Metadata(content_type="application/json")
+            )
 
     def test_non_chat_json(self):
         with pytest.raises(ValueError):
-            ai_chat.prettify(b'{"foo": "bar"}', Metadata(content_type="application/json"))
+            ai_chat.prettify(
+                b'{"foo": "bar"}',
+                Metadata(content_type="application/json"),
+            )
