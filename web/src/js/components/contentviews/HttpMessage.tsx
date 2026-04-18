@@ -171,6 +171,7 @@ function HttpMessageView({ flow, message, startEdit }: HttpMessageViewProps) {
                 content={contentViewData?.text ?? ""}
                 maxLines={maxLines}
                 showMore={showMore}
+                viewName={contentViewData?.view_name}
             />
         </div>
     );

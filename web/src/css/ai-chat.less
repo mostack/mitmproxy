@@ -1,0 +1,233 @@
+.ai-chat-container {
+    font-size: 13px;
+    padding: 8px;
+}
+
+.ai-chat-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #e0e0e0;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+}
+
+.ai-chat-provider-badge {
+    background: #6c5ce7;
+    color: white;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.ai-chat-model-badge {
+    background: #0984e3;
+    color: white;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 11px;
+}
+
+.ai-chat-token-badge {
+    background: #00b894;
+    color: white;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 11px;
+}
+
+.ai-chat-streamed-badge {
+    background: #fdcb6e;
+    color: #2d3436;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.ai-chat-markdown-toggle {
+    margin-left: auto;
+    font-size: 12px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.ai-chat-params {
+    display: flex;
+    gap: 4px;
+    padding-bottom: 8px;
+    flex-wrap: wrap;
+}
+
+.ai-chat-param-badge {
+    background: #dfe6e9;
+    color: #636e72;
+    padding: 1px 6px;
+    border-radius: 8px;
+    font-size: 11px;
+    font-family: monospace;
+}
+
+.ai-chat-messages {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.ai-chat-message {
+    border-radius: 8px;
+    padding: 8px 12px;
+    max-width: 95%;
+
+    &.user {
+        background: #dfe6e9;
+        align-self: flex-end;
+    }
+
+    &.assistant {
+        background: #f0f0f0;
+        border-left: 3px solid #6c5ce7;
+        align-self: flex-start;
+    }
+
+    &.system {
+        background: #ffeaa7;
+        border-left: 3px solid #fdcb6e;
+        align-self: flex-start;
+        font-style: italic;
+    }
+}
+
+.ai-chat-message-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 4px;
+}
+
+.ai-chat-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    font-size: 12px;
+    font-weight: bold;
+
+    &.system {
+        background: #fdcb6e;
+        color: #2d3436;
+    }
+
+    &.user {
+        background: #74b9ff;
+        color: white;
+    }
+
+    &.assistant {
+        background: #6c5ce7;
+        color: white;
+    }
+
+    &.tool {
+        background: #00b894;
+        color: white;
+    }
+}
+
+.ai-chat-role {
+    font-weight: 600;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.ai-chat-message-content {
+    line-height: 1.5;
+    word-break: break-word;
+
+    p {
+        margin: 4px 0;
+    }
+
+    pre {
+        background: #2d3436;
+        color: #dfe6e9;
+        padding: 8px;
+        border-radius: 4px;
+        overflow-x: auto;
+        font-size: 12px;
+        margin: 6px 0;
+
+        code {
+            background: none;
+            padding: 0;
+        }
+    }
+
+    code {
+        background: #dfe6e9;
+        padding: 1px 4px;
+        border-radius: 3px;
+        font-size: 12px;
+        font-family: monospace;
+    }
+
+    ul,
+    ol {
+        padding-left: 20px;
+        margin: 4px 0;
+    }
+
+    blockquote {
+        border-left: 3px solid #b2bec3;
+        padding-left: 10px;
+        margin: 4px 0;
+        color: #636e72;
+    }
+
+    table {
+        border-collapse: collapse;
+        margin: 6px 0;
+
+        th,
+        td {
+            border: 1px solid #b2bec3;
+            padding: 4px 8px;
+        }
+
+        th {
+            background: #dfe6e9;
+        }
+    }
+
+    a {
+        color: #0984e3;
+        text-decoration: none;
+
+        &:hover {
+            text-decoration: underline;
+        }
+    }
+
+    img {
+        max-width: 100%;
+    }
+}
+
+.ai-chat-plain {
+    margin: 0;
+    white-space: pre-wrap;
+    font-family: monospace;
+    font-size: 12px;
+}
+
+.ai-chat-show-more {
+    align-self: center;
+    margin-top: 8px;
+}
