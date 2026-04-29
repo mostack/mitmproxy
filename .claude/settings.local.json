@@ -7,7 +7,13 @@
       "Bash(npx tsc:*)",
       "Bash(npx vite:*)",
       "Bash(uv run:*)",
-      "Bash(openspec list:*)"
+      "Bash(openspec list:*)",
+      "Bash(uv venv *)",
+      "Bash(uv python *)",
+      "Bash(uv pip *)",
+      "Bash(pkill -f mitmweb)",
+      "Bash(pkill -f mitmproxy)",
+      "Bash(node_modules/.bin/tsc --noEmit)"
     ]
   }
 }

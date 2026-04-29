@@ -61,7 +61,7 @@ export class MessageUtils {
         } else if (flow.type === "http" && part === flow.response) {
             part = "response";
         }
-        const lineStr = lines ? `?lines=${lines}` : "";
+        const lineStr = lines != null && isFinite(lines) ? `?lines=${lines}` : "";
         return (
             `./flows/${flow.id}/${part}/` +
             (view

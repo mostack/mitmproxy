@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import type { HTTPFlow, HTTPMessage } from "../../flow";
 import { useAppDispatch, useAppSelector } from "../../ducks";
 import { setContentViewFor } from "../../ducks/ui/flow";
@@ -104,8 +104,11 @@ function HttpMessageView({ flow, message, startEdit }: HttpMessageViewProps) {
         (state) => state.ui.flow.contentViewFor[flow.id + part] || "Auto",
     );
 
+    const linesCutoff = useAppSelector(
+        (state) => state.options.content_view_lines_cutoff,
+    );
     const [maxLines, setMaxLines] = useState<number>(
-        useAppSelector((state) => state.options.content_view_lines_cutoff),
+        contentView === "AI Chat" ? Infinity : linesCutoff,
     );
     const showMore = useCallback(
         () => setMaxLines(Math.max(1024, maxLines * 2)),
@@ -119,6 +122,18 @@ function HttpMessageView({ flow, message, startEdit }: HttpMessageViewProps) {
         maxLines + 1,
         message.contentHash,
     );
+
+    const isAiChat =
+        contentView === "AI Chat" ||
+        contentViewData?.view_name === "AI Chat";
+
+    useEffect(() => {
+        if (isAiChat && isFinite(maxLines)) {
+            setMaxLines(Infinity);
+        } else if (!isAiChat && !isFinite(maxLines)) {
+            setMaxLines(linesCutoff);
+        }
+    }, [isAiChat, linesCutoff]);
 
     let desc: string;
     if (message.contentLength === 0) {
@@ -169,7 +184,7 @@ function HttpMessageView({ flow, message, startEdit }: HttpMessageViewProps) {
             )}
             <ContentRenderer
                 content={contentViewData?.text ?? ""}
-                maxLines={maxLines}
+                maxLines={isAiChat ? Infinity : maxLines}
                 showMore={showMore}
                 viewName={contentViewData?.view_name}
             />
