@@ -13,7 +13,9 @@
       "Bash(uv pip *)",
       "Bash(pkill -f mitmweb)",
       "Bash(pkill -f mitmproxy)",
-      "Bash(node_modules/.bin/tsc --noEmit)"
+      "Bash(node_modules/.bin/tsc --noEmit)",
+      "Bash(mkdir -p openspec/changes/archive)",
+      "Bash(mv openspec/changes/auto-load-ai-chat-body openspec/changes/archive/2026-04-29-auto-load-ai-chat-body)"
     ]
   }
 }
