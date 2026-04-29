@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Custom React component for AI Chat rendering
-The web frontend SHALL include a custom `AiChatView` React component that renders AI chat messages in a conversation-style layout, distinct from the standard `<pre>` text rendering.
+The web frontend SHALL include a custom `AiChatView` React component that renders AI chat messages in a conversation-style layout, supporting multiple content block types per message (text, thinking, tool_use).
 
 #### Scenario: Component activation
 - **WHEN** the selected contentview is `AI Chat`
@@ -12,7 +12,7 @@ The web frontend SHALL include a custom `AiChatView` React component that render
 - **THEN** the `ContentRenderer` SHALL render the standard text content as it does today
 
 ### Requirement: Conversation-style message bubbles
-The `AiChatView` component SHALL render each message as a visually distinct bubble/row with role indicators and content.
+The `AiChatView` component SHALL render each message as a visually distinct bubble/row with role indicators and content, supporting multiple content block types.
 
 #### Scenario: Role-based styling
 - **WHEN** displaying a message with role `system`
@@ -25,6 +25,18 @@ The `AiChatView` component SHALL render each message as a visually distinct bubb
 #### Scenario: Assistant message rendering
 - **WHEN** displaying a message with role `assistant`
 - **THEN** the message SHALL be rendered with left-aligned styling (or a distinct color) with an assistant icon/label
+
+#### Scenario: Message with thinking and text blocks
+- **WHEN** an assistant message contains both thinking and text content blocks
+- **THEN** the component SHALL render the thinking block as a collapsible section (collapsed by default) above the text content within the same message bubble
+
+#### Scenario: Message with tool use blocks
+- **WHEN** an assistant message contains tool use content blocks
+- **THEN** the component SHALL render each tool use block as a styled card with a tool icon, tool name, and formatted JSON input
+
+#### Scenario: Message with only text (backward compatibility)
+- **WHEN** an assistant message contains only a text content block (no thinking or tool use)
+- **THEN** the component SHALL render it identically to the current single-string content rendering
 
 ### Requirement: Markdown rendering in chat messages
 The `AiChatView` component SHALL render message content as markdown, supporting code blocks, bold, italic, lists, and links.

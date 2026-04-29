@@ -15,7 +15,12 @@
       "Bash(pkill -f mitmproxy)",
       "Bash(node_modules/.bin/tsc --noEmit)",
       "Bash(mkdir -p openspec/changes/archive)",
-      "Bash(mv openspec/changes/auto-load-ai-chat-body openspec/changes/archive/2026-04-29-auto-load-ai-chat-body)"
+      "Bash(mv openspec/changes/auto-load-ai-chat-body openspec/changes/archive/2026-04-29-auto-load-ai-chat-body)",
+      "Bash(python -m pytest test/mitmproxy/contentviews/test__view_ai_chat.py -x -q)",
+      "Bash(.venv/bin/python -m pytest test/mitmproxy/contentviews/test__view_ai_chat.py -x -q)",
+      "Bash(PATH=\".venv/bin:$PATH\" python *)",
+      "Bash(.venv/bin/python -m pytest test/mitmproxy/contentviews/test__view_ai_chat.py -x -q -c /dev/null --rootdir=.)",
+      "Bash(.venv/bin/python -m pytest test/mitmproxy/contentviews/test__view_ai_chat.py -q -c /dev/null --rootdir=.)"
     ]
   }
 }

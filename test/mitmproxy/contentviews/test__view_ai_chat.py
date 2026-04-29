@@ -419,6 +419,49 @@ class TestPrettifyAnthropicResponse:
         assert "Hello! How can I help?" in result
         assert "end_turn" in result
 
+    def test_standard_with_thinking(self):
+        data = json.dumps(
+            {
+                "content": [
+                    {
+                        "type": "thinking",
+                        "thinking": "Let me reason about this.",
+                    },
+                    {"type": "text", "text": "The answer is 42."},
+                ],
+                "model": "claude-3-opus",
+                "role": "assistant",
+                "usage": {"input_tokens": 10, "output_tokens": 20},
+            }
+        ).encode()
+        meta = _make_metadata_response()
+        result = ai_chat.prettify(data, meta)
+        assert "── Thinking ──" in result
+        assert "Let me reason about this." in result
+        assert "The answer is 42." in result
+
+    def test_standard_with_tool_use(self):
+        data = json.dumps(
+            {
+                "content": [
+                    {"type": "text", "text": "Let me check."},
+                    {
+                        "type": "tool_use",
+                        "id": "call_abc",
+                        "name": "Read",
+                        "input": {"file_path": "/test.py"},
+                    },
+                ],
+                "model": "claude-3-opus",
+                "role": "assistant",
+            }
+        ).encode()
+        meta = _make_metadata_response()
+        result = ai_chat.prettify(data, meta)
+        assert "── Tool Use: Read ──" in result
+        assert '"file_path": "/test.py"' in result
+        assert "Let me check." in result
+
     def test_streaming(self):
         data = (
             b'event: message_start\n'
@@ -439,6 +482,115 @@ class TestPrettifyAnthropicResponse:
         assert "Hi!" in result
         assert "Input: 10" in result
         assert "Output: 5" in result
+
+    def test_streaming_with_thinking(self):
+        data = (
+            b'event: message_start\n'
+            b'data: {"type":"message_start","message":'
+            b'{"model":"claude-3-opus","usage":{"input_tokens":10}}}\n\n'
+            b'event: content_block_start\n'
+            b'data: {"type":"content_block_start","index":0,'
+            b'"content_block":{"type":"thinking","thinking":""}}\n\n'
+            b'event: content_block_delta\n'
+            b'data: {"type":"content_block_delta","index":0,'
+            b'"delta":{"type":"thinking_delta","thinking":"Let me think"}}\n\n'
+            b'event: content_block_delta\n'
+            b'data: {"type":"content_block_delta","index":0,'
+            b'"delta":{"type":"thinking_delta","thinking":" carefully."}}\n\n'
+            b'event: content_block_stop\n'
+            b'data: {"type":"content_block_stop","index":0}\n\n'
+            b'event: content_block_start\n'
+            b'data: {"type":"content_block_start","index":1,'
+            b'"content_block":{"type":"text","text":""}}\n\n'
+            b'event: content_block_delta\n'
+            b'data: {"type":"content_block_delta","index":1,'
+            b'"delta":{"type":"text_delta","text":"The answer."}}\n\n'
+        )
+        meta = _make_metadata_response(content_type="text/event-stream")
+        result = ai_chat.prettify(data, meta)
+        assert "── Thinking ──" in result
+        assert "Let me think carefully." in result
+        assert "The answer." in result
+
+    def test_streaming_with_tool_use(self):
+        data = (
+            b'event: message_start\n'
+            b'data: {"type":"message_start","message":'
+            b'{"model":"claude-3-opus","usage":{"input_tokens":10}}}\n\n'
+            b'event: content_block_start\n'
+            b'data: {"type":"content_block_start","index":0,'
+            b'"content_block":{"type":"text","text":""}}\n\n'
+            b'event: content_block_delta\n'
+            b'data: {"type":"content_block_delta","index":0,'
+            b'"delta":{"type":"text_delta","text":"Checking now."}}\n\n'
+            b'event: content_block_stop\n'
+            b'data: {"type":"content_block_stop","index":0}\n\n'
+            b'event: content_block_start\n'
+            b'data: {"type":"content_block_start","index":1,'
+            b'"content_block":{"type":"tool_use",'
+            b'"id":"call_123","name":"Read","input":{}}}\n\n'
+            b'event: content_block_delta\n'
+            b'data: {"type":"content_block_delta","index":1,'
+            b'"delta":{"type":"input_json_delta",'
+            b'"partial_json":"{\\"file_path\\": \\"/test.py\\"}"}}\n\n'
+        )
+        meta = _make_metadata_response(content_type="text/event-stream")
+        result = ai_chat.prettify(data, meta)
+        assert "── Tool Use: Read ──" in result
+        assert '"file_path": "/test.py"' in result
+        assert "Checking now." in result
+
+    def test_streaming_mixed_blocks(self):
+        data = (
+            b'event: message_start\n'
+            b'data: {"type":"message_start","message":'
+            b'{"model":"claude-3-opus"}}\n\n'
+            b'event: content_block_start\n'
+            b'data: {"type":"content_block_start","index":0,'
+            b'"content_block":{"type":"thinking","thinking":""}}\n\n'
+            b'event: content_block_delta\n'
+            b'data: {"type":"content_block_delta","index":0,'
+            b'"delta":{"type":"thinking_delta","thinking":"Reasoning."}}\n\n'
+            b'event: content_block_stop\n'
+            b'data: {"type":"content_block_stop","index":0}\n\n'
+            b'event: content_block_start\n'
+            b'data: {"type":"content_block_start","index":1,'
+            b'"content_block":{"type":"text","text":""}}\n\n'
+            b'event: content_block_delta\n'
+            b'data: {"type":"content_block_delta","index":1,'
+            b'"delta":{"type":"text_delta","text":"See above."}}\n\n'
+            b'event: content_block_stop\n'
+            b'data: {"type":"content_block_stop","index":1}\n\n'
+            b'event: content_block_start\n'
+            b'data: {"type":"content_block_start","index":2,'
+            b'"content_block":{"type":"tool_use",'
+            b'"id":"call_456","name":"Grep","input":{}}}\n\n'
+            b'event: content_block_delta\n'
+            b'data: {"type":"content_block_delta","index":2,'
+            b'"delta":{"type":"input_json_delta",'
+            b'"partial_json":"{\\"pattern\\": \\"TODO\\"}"}}\n\n'
+        )
+        meta = _make_metadata_response(content_type="text/event-stream")
+        result = ai_chat.prettify(data, meta)
+        assert "── Thinking ──" in result
+        assert "Reasoning." in result
+        assert "See above." in result
+        assert "── Tool Use: Grep ──" in result
+        assert '"pattern": "TODO"' in result
+
+    def test_streaming_empty_tool_input(self):
+        data = (
+            b'event: message_start\n'
+            b'data: {"type":"message_start","message":'
+            b'{"model":"claude-3-opus"}}\n\n'
+            b'event: content_block_start\n'
+            b'data: {"type":"content_block_start","index":0,'
+            b'"content_block":{"type":"tool_use",'
+            b'"id":"call_789","name":"ListFiles","input":{}}}\n\n'
+        )
+        meta = _make_metadata_response(content_type="text/event-stream")
+        result = ai_chat.prettify(data, meta)
+        assert "── Tool Use: ListFiles ──" in result
 
 
 class TestPrettifyErrors:

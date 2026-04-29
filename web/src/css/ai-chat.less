@@ -231,3 +231,86 @@
     align-self: center;
     margin-top: 8px;
 }
+
+// Thinking block
+.ai-chat-thinking-block {
+    margin: 4px 0;
+    border: 1px solid #dfe6e9;
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+.ai-chat-thinking-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    background: #f8f9fa;
+    cursor: pointer;
+    user-select: none;
+
+    &:hover {
+        background: #f0f1f3;
+    }
+}
+
+.ai-chat-thinking-toggle {
+    font-size: 10px;
+    color: #636e72;
+}
+
+.ai-chat-thinking-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: #636e72;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.ai-chat-thinking-content {
+    padding: 8px 12px;
+    background: #fafbfc;
+    border-top: 1px solid #dfe6e9;
+    font-size: 12px;
+    color: #636e72;
+}
+
+// Tool use block
+.ai-chat-tool-use-block {
+    margin: 6px 0;
+    border: 1px solid #b2bec3;
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+.ai-chat-tool-use-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    background: #e8f8f5;
+}
+
+.ai-chat-tool-use-name {
+    font-size: 12px;
+    font-weight: 600;
+    color: #2d3436;
+}
+
+.ai-chat-tool-use-warning {
+    font-size: 10px;
+    color: #d63031;
+    font-style: italic;
+}
+
+.ai-chat-tool-use-json {
+    margin: 0;
+    padding: 8px 10px;
+    background: #2d3436;
+    color: #dfe6e9;
+    font-size: 12px;
+    font-family: monospace;
+    white-space: pre-wrap;
+    word-break: break-all;
+    overflow-x: auto;
+}

@@ -2,9 +2,15 @@ import React, { useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
+type ContentBlock =
+    | { type: "text"; text: string }
+    | { type: "thinking"; text: string }
+    | { type: "tool_use"; name: string; id: string; input: string };
+
 type AiChatMessage = {
     role: string;
     content: string;
+    blocks?: ContentBlock[];
 };
 
 type AiChatMetadata = {
@@ -22,6 +28,8 @@ type AiChatViewProps = {
     showMore: () => void;
 };
 
+const DIVIDER_RE = /^─+$/;
+
 function parseAiChatContent(text: string): {
     messages: AiChatMessage[];
     metadata: AiChatMetadata;
@@ -35,6 +43,51 @@ function parseAiChatContent(text: string): {
     const lines = text.split("\n");
     let currentRole = "";
     let currentContent: string[] = [];
+    let currentBlocks: ContentBlock[] = [];
+
+    // Section parsing state
+    let inSection = false;
+    let sectionType = "";
+    let sectionName = "";
+    let sectionContent: string[] = [];
+
+    function flushMessage() {
+        if (!currentRole) return;
+        const content = currentContent.join("\n");
+        const hasStructuredBlocks = currentBlocks.length > 0;
+
+        messages.push({
+            role: currentRole,
+            content,
+            blocks: hasStructuredBlocks ? currentBlocks : undefined,
+        });
+        currentRole = "";
+        currentContent = [];
+        currentBlocks = [];
+    }
+
+    function flushSection() {
+        if (!inSection) return;
+        const text = sectionContent.join("\n");
+
+        if (sectionType === "thinking" && text) {
+            currentBlocks.push({ type: "thinking", text });
+        } else if (sectionType === "tool_use") {
+            currentBlocks.push({
+                type: "tool_use",
+                name: sectionName,
+                id: "",
+                input: text,
+            });
+        } else if (text) {
+            currentBlocks.push({ type: "text", text });
+        }
+
+        inSection = false;
+        sectionType = "";
+        sectionName = "";
+        sectionContent = [];
+    }
 
     for (const line of lines) {
         if (line.startsWith("Provider: ")) {
@@ -64,16 +117,36 @@ function parseAiChatContent(text: string): {
             continue;
         }
 
-        // Divider — flush current message
-        if (line.match(/^─+$/)) {
-            if (currentRole) {
-                messages.push({
-                    role: currentRole,
-                    content: currentContent.join("\n"),
-                });
-                currentRole = "";
-                currentContent = [];
+        // Section markers: "── Thinking ──" or "── Tool Use: Name ──"
+        const thinkingMatch = line.match(
+            /^─+ Thinking ─+$/,
+        );
+        const toolUseMatch = line.match(
+            /^─+ Tool Use: (.+?) ─+$/,
+        );
+
+        if (thinkingMatch) {
+            flushSection();
+            inSection = true;
+            sectionType = "thinking";
+            continue;
+        }
+
+        if (toolUseMatch) {
+            flushSection();
+            inSection = true;
+            sectionType = "tool_use";
+            sectionName = toolUseMatch[1];
+            continue;
+        }
+
+        // Divider — may close a section or flush a message
+        if (DIVIDER_RE.test(line)) {
+            if (inSection) {
+                flushSection();
+                continue;
             }
+            flushMessage();
             continue;
         }
 
@@ -82,27 +155,35 @@ function parseAiChatContent(text: string): {
             /^[^\s]* \[(System|User|Assistant|Tool|Function|Developer)\]$/,
         );
         if (roleMatch) {
-            if (currentRole) {
-                messages.push({
-                    role: currentRole,
-                    content: currentContent.join("\n"),
-                });
-                currentContent = [];
-            }
+            flushSection();
+            flushMessage();
             currentRole = roleMatch[1].toLowerCase();
             continue;
         }
 
-        if (currentRole) {
+        // Content lines
+        if (inSection) {
+            sectionContent.push(line);
+        } else if (currentRole) {
             currentContent.push(line);
         }
     }
 
+    flushSection();
+
+    // Any remaining text content that wasn't in a section
     if (currentRole) {
-        messages.push({
-            role: currentRole,
-            content: currentContent.join("\n"),
-        });
+        const textContent = currentContent.join("\n").trim();
+        if (textContent) {
+            currentBlocks.push({ type: "text", text: textContent });
+        }
+        if (currentBlocks.length > 0) {
+            messages.push({
+                role: currentRole,
+                content: currentContent.join("\n"),
+                blocks: currentBlocks,
+            });
+        }
     }
 
     return { messages, metadata };
@@ -123,6 +204,97 @@ function RoleIcon({ role }: { role: string }) {
     }
 }
 
+function ThinkingBlock({
+    text,
+    useMarkdown,
+}: {
+    text: string;
+    useMarkdown: boolean;
+}) {
+    const [expanded, setExpanded] = useState(false);
+
+    return (
+        <div className="ai-chat-thinking-block">
+            <div
+                className="ai-chat-thinking-header"
+                onClick={() => setExpanded(!expanded)}
+            >
+                <span className="ai-chat-thinking-toggle">
+                    {expanded ? "▼" : "▶"}
+                </span>
+                <span className="ai-chat-thinking-label">Thinking</span>
+            </div>
+            {expanded && (
+                <div className="ai-chat-thinking-content">
+                    {useMarkdown ? (
+                        <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                            {text}
+                        </ReactMarkdown>
+                    ) : (
+                        <pre className="ai-chat-plain">{text}</pre>
+                    )}
+                </div>
+            )}
+        </div>
+    );
+}
+
+function ToolUseBlock({ name, input }: { name: string; input: string }) {
+    let parsed: string;
+    let isValid = true;
+    try {
+        parsed = JSON.stringify(JSON.parse(input), null, 2);
+    } catch {
+        parsed = input;
+        isValid = false;
+    }
+
+    return (
+        <div className="ai-chat-tool-use-block">
+            <div className="ai-chat-tool-use-header">
+                <span className="ai-chat-icon tool">&#9830;</span>
+                <span className="ai-chat-tool-use-name">{name}</span>
+                {!isValid && (
+                    <span className="ai-chat-tool-use-warning">
+                        (invalid JSON)
+                    </span>
+                )}
+            </div>
+            <pre className="ai-chat-tool-use-json">{parsed}</pre>
+        </div>
+    );
+}
+
+function BlockRenderer({
+    block,
+    useMarkdown,
+}: {
+    block: ContentBlock;
+    useMarkdown: boolean;
+}) {
+    switch (block.type) {
+        case "thinking":
+            return (
+                <ThinkingBlock
+                    text={block.text}
+                    useMarkdown={useMarkdown}
+                />
+            );
+        case "tool_use":
+            return (
+                <ToolUseBlock name={block.name} input={block.input} />
+            );
+        case "text":
+            return useMarkdown ? (
+                <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                    {block.text}
+                </ReactMarkdown>
+            ) : (
+                <pre className="ai-chat-plain">{block.text}</pre>
+            );
+    }
+}
+
 function MessageBubble({
     message,
     useMarkdown,
@@ -133,12 +305,26 @@ function MessageBubble({
     const isUser = message.role === "user";
     const isSystem = message.role === "system";
 
-    const content = useMarkdown ? (
-        <ReactMarkdown remarkPlugins={[remarkGfm]}>
-            {message.content}
-        </ReactMarkdown>
+    const content = message.blocks ? (
+        <div className="ai-chat-message-content">
+            {message.blocks.map((block, i) => (
+                <BlockRenderer
+                    key={i}
+                    block={block}
+                    useMarkdown={useMarkdown}
+                />
+            ))}
+        </div>
     ) : (
-        <pre className="ai-chat-plain">{message.content}</pre>
+        <div className="ai-chat-message-content">
+            {useMarkdown ? (
+                <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                    {message.content}
+                </ReactMarkdown>
+            ) : (
+                <pre className="ai-chat-plain">{message.content}</pre>
+            )}
+        </div>
     );
 
     return (
@@ -152,7 +338,7 @@ function MessageBubble({
                         message.role.slice(1)}
                 </span>
             </div>
-            <div className="ai-chat-message-content">{content}</div>
+            {content}
         </div>
     );
 }

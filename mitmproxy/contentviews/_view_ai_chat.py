@@ -235,9 +235,26 @@ def _parse_openai_stream(data: bytes) -> tuple[str, str]:
     return "".join(content_parts), model
 
 
-def _parse_anthropic_stream(data: bytes) -> tuple[str, str, dict]:
+class _StreamBlock:
+    __slots__ = ("btype", "text", "tool_name", "tool_id", "json_parts")
+
+    def __init__(self, btype: str) -> None:
+        self.btype = btype
+        self.text = ""
+        self.tool_name = ""
+        self.tool_id = ""
+        self.json_parts: list[str] = []
+
+    @property
+    def json_input(self) -> str:
+        return "".join(self.json_parts)
+
+
+def _parse_anthropic_stream(
+    data: bytes,
+) -> tuple[list[_StreamBlock], str, dict]:
     text = data.decode("utf-8", errors="replace")
-    content_parts: list[str] = []
+    blocks: dict[int, _StreamBlock] = {}
     model = ""
     usage: dict = {}
     for line in text.split("\n"):
@@ -250,18 +267,44 @@ def _parse_anthropic_stream(data: bytes) -> tuple[str, str, dict]:
                     msg = obj.get("message", {})
                     model = msg.get("model", model)
                     usage = msg.get("usage", usage)
+                elif event_type == "content_block_start":
+                    idx = obj.get("index", 0)
+                    cb = obj.get("content_block", {})
+                    btype = cb.get("type", "text")
+                    block = _StreamBlock(btype)
+                    if btype == "tool_use":
+                        block.tool_name = cb.get("name", "unknown")
+                        block.tool_id = cb.get("id", "")
+                    elif btype == "thinking":
+                        block.text = cb.get("thinking", "")
+                    blocks[idx] = block
                 elif event_type == "content_block_delta":
                     delta = obj.get("delta", {})
-                    if delta.get("type") == "text_delta":
+                    idx = obj.get("index", 0)
+                    block = blocks.get(idx)
+                    if block is None:
+                        block = _StreamBlock("text")
+                        blocks[idx] = block
+                    dtype = delta.get("type", "")
+                    if dtype == "text_delta":
                         text_val = delta.get("text", "")
                         if text_val:
-                            content_parts.append(text_val)
+                            block.text += text_val
+                    elif dtype == "thinking_delta":
+                        thinking_val = delta.get("thinking", "")
+                        if thinking_val:
+                            block.text += thinking_val
+                    elif dtype == "input_json_delta":
+                        json_val = delta.get("partial_json", "")
+                        if json_val:
+                            block.json_parts.append(json_val)
                 elif event_type == "message_delta":
                     delta_usage = obj.get("usage", {})
                     usage.update(delta_usage)
             except (ValueError, TypeError):
                 continue
-    return "".join(content_parts), model, usage
+    ordered = [blocks[i] for i in sorted(blocks)]
+    return ordered, model, usage
 
 
 # ── Contentview ────────────────────────────────────────────────────────────
@@ -400,15 +443,22 @@ class AiChatContentview(Contentview):
             if not isinstance(block, dict):
                 continue
             btype = block.get("type", "")
-            if btype == "text":
+            if btype == "thinking":
+                thinking_text = block.get("thinking", "")
+                if thinking_text:
+                    lines.append(f"── Thinking ──")
+                    lines.append(thinking_text)
+                    lines.append(_divider())
+            elif btype == "text":
                 lines.append(block.get("text", ""))
             elif btype == "tool_use":
                 name = block.get("name", "unknown")
                 inp = block.get("input", {})
-                lines.append(f"[Tool Use: {name}]")
+                lines.append(f"── Tool Use: {name} ──")
                 lines.append(
                     json.dumps(inp, indent=2, ensure_ascii=False)
                 )
+                lines.append(_divider())
             else:
                 lines.append(
                     f"[{btype}] "
@@ -433,7 +483,7 @@ class AiChatContentview(Contentview):
             return "\n".join(lines)
 
         if _is_anthropic_sse(data):
-            content, model, usage = _parse_anthropic_stream(data)
+            blocks, model, usage = _parse_anthropic_stream(data)
             lines: list[str] = [
                 "Provider: Anthropic",
                 f"Model: {model}",
@@ -443,8 +493,24 @@ class AiChatContentview(Contentview):
                     f"Tokens: {_format_usage_anthropic(usage)}"
                 )
             lines += ["[Streamed]", _divider(), _role_label("assistant")]
-            if content:
-                lines.append(content)
+
+            text_parts: list[str] = []
+            for block in blocks:
+                if block.btype == "thinking" and block.text:
+                    text_parts.append("── Thinking ──")
+                    text_parts.append(block.text)
+                    text_parts.append(_divider())
+                elif block.btype == "tool_use":
+                    text_parts.append(
+                        f"── Tool Use: {block.tool_name} ──"
+                    )
+                    text_parts.append(block.json_input)
+                    text_parts.append(_divider())
+                elif block.btype == "text" and block.text:
+                    text_parts.append(block.text)
+
+            if text_parts:
+                lines.extend(text_parts)
             lines.append(_divider())
             return "\n".join(lines)
 
