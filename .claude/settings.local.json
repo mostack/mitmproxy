@@ -20,7 +20,8 @@
       "Bash(.venv/bin/python -m pytest test/mitmproxy/contentviews/test__view_ai_chat.py -x -q)",
       "Bash(PATH=\".venv/bin:$PATH\" python *)",
       "Bash(.venv/bin/python -m pytest test/mitmproxy/contentviews/test__view_ai_chat.py -x -q -c /dev/null --rootdir=.)",
-      "Bash(.venv/bin/python -m pytest test/mitmproxy/contentviews/test__view_ai_chat.py -q -c /dev/null --rootdir=.)"
+      "Bash(.venv/bin/python -m pytest test/mitmproxy/contentviews/test__view_ai_chat.py -q -c /dev/null --rootdir=.)",
+      "Bash(npm run *)"
     ]
   }
 }

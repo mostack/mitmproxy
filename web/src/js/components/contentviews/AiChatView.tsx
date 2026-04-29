@@ -53,12 +53,18 @@ function parseAiChatContent(text: string): {
 
     function flushMessage() {
         if (!currentRole) return;
-        const content = currentContent.join("\n");
-        const hasStructuredBlocks = currentBlocks.length > 0;
+        const content = currentContent.join("\n").trim();
 
+        // If there are structured blocks, also include any text content
+        // that appeared outside of sections as a text block
+        if (currentBlocks.length > 0 && content) {
+            currentBlocks.push({ type: "text", text: content });
+        }
+
+        const hasStructuredBlocks = currentBlocks.length > 0;
         messages.push({
             role: currentRole,
-            content,
+            content: currentContent.join("\n"),
             blocks: hasStructuredBlocks ? currentBlocks : undefined,
         });
         currentRole = "";
@@ -87,6 +93,14 @@ function parseAiChatContent(text: string): {
         sectionType = "";
         sectionName = "";
         sectionContent = [];
+    }
+
+    function flushPendingText() {
+        const text = currentContent.join("\n").trim();
+        if (text) {
+            currentBlocks.push({ type: "text", text });
+            currentContent = [];
+        }
     }
 
     for (const line of lines) {
@@ -126,6 +140,7 @@ function parseAiChatContent(text: string): {
         );
 
         if (thinkingMatch) {
+            flushPendingText();
             flushSection();
             inSection = true;
             sectionType = "thinking";
@@ -133,6 +148,7 @@ function parseAiChatContent(text: string): {
         }
 
         if (toolUseMatch) {
+            flushPendingText();
             flushSection();
             inSection = true;
             sectionType = "tool_use";
@@ -146,7 +162,11 @@ function parseAiChatContent(text: string): {
                 flushSection();
                 continue;
             }
-            flushMessage();
+            // Don't flush if we're collecting structured blocks —
+            // dividers between sections are just noise within a single message.
+            if (currentBlocks.length === 0) {
+                flushMessage();
+            }
             continue;
         }
 
