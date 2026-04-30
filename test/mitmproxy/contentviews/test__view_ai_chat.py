@@ -327,6 +327,42 @@ class TestPrettifyOpenAIRequest:
         assert "[Image URL]" in result
 
 
+class TestPrettifyOpenAIRequestWithToolRole:
+    def test_tool_message_with_tool_call_id(self):
+        data = json.dumps(
+            {
+                "messages": [
+                    {"role": "user", "content": "What's the weather?"},
+                    {
+                        "role": "assistant",
+                        "content": None,
+                        "tool_calls": [
+                            {
+                                "id": "call_abc",
+                                "type": "function",
+                                "function": {
+                                    "name": "get_weather",
+                                    "arguments": '{"location": "Tokyo"}',
+                                },
+                            }
+                        ],
+                    },
+                    {
+                        "role": "tool",
+                        "tool_call_id": "call_abc",
+                        "content": '{"temp": 22, "condition": "sunny"}',
+                    },
+                ],
+                "model": "gpt-4o",
+            }
+        ).encode()
+        meta = _make_metadata_request()
+        result = ai_chat.prettify(data, meta)
+        assert "[Tool]" in result
+        assert "tool_call_id: call_abc" in result
+        assert "sunny" in result
+
+
 class TestPrettifyAnthropicRequest:
     def test_with_system(self):
         data = json.dumps(
@@ -380,6 +416,152 @@ class TestPrettifyOpenAIResponse:
         assert "Total: 15" in result
         assert "[Assistant]" in result
         assert "The answer is 4!" in result
+        assert "Stop Reason: stop" in result
+
+    def test_single_tool_call(self):
+        data = json.dumps(
+            {
+                "choices": [
+                    {
+                        "message": {
+                            "role": "assistant",
+                            "content": None,
+                            "tool_calls": [
+                                {
+                                    "id": "call_abc",
+                                    "type": "function",
+                                    "function": {
+                                        "name": "get_weather",
+                                        "arguments": '{"location": "Tokyo"}',
+                                    },
+                                }
+                            ],
+                        },
+                        "finish_reason": "tool_calls",
+                    }
+                ],
+                "model": "gpt-4o",
+            }
+        ).encode()
+        meta = _make_metadata_response()
+        result = ai_chat.prettify(data, meta)
+        assert "── Tool Use: get_weather ──" in result
+        assert '"location": "Tokyo"' in result
+        assert "Stop Reason: tool_calls" in result
+
+    def test_multiple_tool_calls(self):
+        data = json.dumps(
+            {
+                "choices": [
+                    {
+                        "message": {
+                            "role": "assistant",
+                            "content": None,
+                            "tool_calls": [
+                                {
+                                    "id": "call_1",
+                                    "type": "function",
+                                    "function": {
+                                        "name": "get_weather",
+                                        "arguments": '{"location": "Tokyo"}',
+                                    },
+                                },
+                                {
+                                    "id": "call_2",
+                                    "type": "function",
+                                    "function": {
+                                        "name": "get_forecast",
+                                        "arguments": '{"location": "Tokyo", "days": 5}',
+                                    },
+                                },
+                            ],
+                        },
+                        "finish_reason": "tool_calls",
+                    }
+                ],
+                "model": "gpt-4o",
+            }
+        ).encode()
+        meta = _make_metadata_response()
+        result = ai_chat.prettify(data, meta)
+        assert "── Tool Use: get_weather ──" in result
+        assert "── Tool Use: get_forecast ──" in result
+        assert '"location": "Tokyo"' in result
+        assert '"days": 5' in result
+
+    def test_tool_call_with_text_content(self):
+        data = json.dumps(
+            {
+                "choices": [
+                    {
+                        "message": {
+                            "role": "assistant",
+                            "content": "Let me check the weather.",
+                            "tool_calls": [
+                                {
+                                    "id": "call_1",
+                                    "type": "function",
+                                    "function": {
+                                        "name": "get_weather",
+                                        "arguments": '{"location": "NYC"}',
+                                    },
+                                }
+                            ],
+                        },
+                        "finish_reason": "tool_calls",
+                    }
+                ],
+                "model": "gpt-4o",
+            }
+        ).encode()
+        meta = _make_metadata_response()
+        result = ai_chat.prettify(data, meta)
+        assert "Let me check the weather." in result
+        assert "── Tool Use: get_weather ──" in result
+
+    def test_legacy_function_call(self):
+        data = json.dumps(
+            {
+                "choices": [
+                    {
+                        "message": {
+                            "role": "assistant",
+                            "content": None,
+                            "function_call": {
+                                "name": "get_weather",
+                                "arguments": '{"city": "NYC"}',
+                            },
+                        },
+                        "finish_reason": "function_call",
+                    }
+                ],
+                "model": "gpt-4",
+            }
+        ).encode()
+        meta = _make_metadata_response()
+        result = ai_chat.prettify(data, meta)
+        assert "── Tool Use: get_weather ──" in result
+        assert '"city": "NYC"' in result
+
+    def test_refusal(self):
+        data = json.dumps(
+            {
+                "choices": [
+                    {
+                        "message": {
+                            "role": "assistant",
+                            "content": "",
+                            "refusal": "I cannot assist with that.",
+                        },
+                        "finish_reason": "stop",
+                    }
+                ],
+                "model": "gpt-4o",
+            }
+        ).encode()
+        meta = _make_metadata_response()
+        result = ai_chat.prettify(data, meta)
+        assert "[Refusal] I cannot assist with that." in result
 
     def test_streaming(self):
         data = (
@@ -395,6 +577,74 @@ class TestPrettifyOpenAIResponse:
         assert "Model: gpt-4o" in result
         assert "[Streamed]" in result
         assert "Hello world!" in result
+
+    def test_streaming_with_tool_calls(self):
+        data = (
+            b'data: {"id":"1","model":"gpt-4o","choices":'
+            b'[{"delta":{"role":"assistant","content":null,'
+            b'"tool_calls":[{"index":0,"id":"call_abc",'
+            b'"function":{"name":"get_weather","arguments":""},'
+            b'"type":"function"}]},"index":0}]}\n\n'
+            b'data: {"id":"1","model":"gpt-4o","choices":'
+            b'[{"delta":{"tool_calls":[{"index":0,'
+            b'"function":{"arguments":"{\\"loc"}}]},'
+            b'"index":0}]}\n\n'
+            b'data: {"id":"1","model":"gpt-4o","choices":'
+            b'[{"delta":{"tool_calls":[{"index":0,'
+            b'"function":{"arguments":"ation\\": \\"Tokyo\\"}"}}]},'
+            b'"index":0}]}\n\n'
+            b'data: {"id":"1","model":"gpt-4o","choices":'
+            b'[{"delta":{},"finish_reason":"tool_calls","index":0}]}\n\n'
+            b"data: [DONE]\n\n"
+        )
+        meta = _make_metadata_response(content_type="text/event-stream")
+        result = ai_chat.prettify(data, meta)
+        assert "── Tool Use: get_weather ──" in result
+        assert '"location": "Tokyo"' in result
+        assert "Stop Reason: tool_calls" in result
+
+    def test_streaming_multiple_tool_calls(self):
+        data = (
+            b'data: {"id":"1","model":"gpt-4o","choices":'
+            b'[{"delta":{"role":"assistant",'
+            b'"tool_calls":[{"index":0,"id":"call_1",'
+            b'"function":{"name":"get_weather","arguments":""},'
+            b'"type":"function"},{"index":1,"id":"call_2",'
+            b'"function":{"name":"get_forecast","arguments":""},'
+            b'"type":"function"}]},"index":0}]}\n\n'
+            b'data: {"id":"1","model":"gpt-4o","choices":'
+            b'[{"delta":{"tool_calls":[{"index":0,'
+            b'"function":{"arguments":"{\\"location\\": \\"NYC\\"}"}},'
+            b'{"index":1,"function":{"arguments":"{\\"city\\": \\"NYC\\"}"}}]},'
+            b'"index":0}]}\n\n'
+            b"data: [DONE]\n\n"
+        )
+        meta = _make_metadata_response(content_type="text/event-stream")
+        result = ai_chat.prettify(data, meta)
+        assert "── Tool Use: get_weather ──" in result
+        assert "── Tool Use: get_forecast ──" in result
+        assert '"location": "NYC"' in result
+        assert '"city": "NYC"' in result
+
+    def test_streaming_text_with_tool_calls(self):
+        data = (
+            b'data: {"id":"1","model":"gpt-4o","choices":'
+            b'[{"delta":{"content":"Let me check."},"index":0}]}\n\n'
+            b'data: {"id":"1","model":"gpt-4o","choices":'
+            b'[{"delta":{"tool_calls":[{"index":0,"id":"call_1",'
+            b'"function":{"name":"read_file","arguments":""},'
+            b'"type":"function"}]},"index":0}]}\n\n'
+            b'data: {"id":"1","model":"gpt-4o","choices":'
+            b'[{"delta":{"tool_calls":[{"index":0,'
+            b'"function":{"arguments":"{\\"path\\": \\"/tmp\\"}"}}]},'
+            b'"index":0}]}\n\n'
+            b"data: [DONE]\n\n"
+        )
+        meta = _make_metadata_response(content_type="text/event-stream")
+        result = ai_chat.prettify(data, meta)
+        assert "Let me check." in result
+        assert "── Tool Use: read_file ──" in result
+        assert '"path": "/tmp"' in result
 
 
 class TestPrettifyAnthropicResponse:

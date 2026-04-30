@@ -226,6 +226,24 @@ def _format_structured_content(content: list) -> str:
     return "\n".join(lines)
 
 
+def _format_openai_tool_calls(tool_calls: list) -> list[str]:
+    lines: list[str] = []
+    for tc in tool_calls:
+        if not isinstance(tc, dict):
+            continue
+        func = tc.get("function", {})
+        name = func.get("name", "unknown")
+        args = func.get("arguments", "{}")
+        lines.append(f"── Tool Use: {name} ──")
+        try:
+            parsed = json.loads(args)
+            lines.append(json.dumps(parsed, indent=2, ensure_ascii=False))
+        except (ValueError, TypeError):
+            lines.append(args)
+        lines.append(_divider())
+    return lines
+
+
 def _format_usage_openai(usage: dict) -> str:
     parts = []
     if "prompt_tokens" in usage:
@@ -259,10 +277,27 @@ def _divider() -> str:
 # ── SSE Parsing ────────────────────────────────────────────────────────────
 
 
-def _parse_openai_stream(data: bytes) -> tuple[str, str]:
+class _OpenAIToolCall:
+    __slots__ = ("name", "id", "arguments_parts")
+
+    def __init__(self) -> None:
+        self.name = ""
+        self.id = ""
+        self.arguments_parts: list[str] = []
+
+    @property
+    def arguments(self) -> str:
+        return "".join(self.arguments_parts)
+
+
+def _parse_openai_stream(
+    data: bytes,
+) -> tuple[str, str, dict[int, _OpenAIToolCall], str]:
     text = data.decode("utf-8", errors="replace")
     content_parts: list[str] = []
     model = ""
+    tool_calls: dict[int, _OpenAIToolCall] = {}
+    finish_reason = ""
     for line in text.split("\n"):
         line = line.strip()
         if line.startswith("data: ") and line != "data: [DONE]":
@@ -274,9 +309,25 @@ def _parse_openai_stream(data: bytes) -> tuple[str, str]:
                     delta = choice.get("delta", {})
                     if "content" in delta and delta["content"]:
                         content_parts.append(delta["content"])
+                    # Tool calls in streaming
+                    for tc_delta in delta.get("tool_calls", []):
+                        idx = tc_delta.get("index", 0)
+                        if idx not in tool_calls:
+                            tool_calls[idx] = _OpenAIToolCall()
+                        tc = tool_calls[idx]
+                        tc.id = tc_delta.get("id", tc.id)
+                        func = tc_delta.get("function", {})
+                        if "name" in func:
+                            tc.name = func["name"]
+                        if "arguments" in func:
+                            tc.arguments_parts.append(func["arguments"])
+                    # finish_reason
+                    fr = choice.get("finish_reason", "")
+                    if fr:
+                        finish_reason = fr
             except (ValueError, TypeError):
                 continue
-    return "".join(content_parts), model
+    return "".join(content_parts), model, tool_calls, finish_reason
 
 
 class _StreamBlock:
@@ -427,6 +478,11 @@ class AiChatContentview(Contentview):
             role = msg.get("role", "unknown")
             content = msg.get("content", "")
             lines.append(_role_label(role))
+            # Include tool_call_id context for tool result messages
+            if role == "tool":
+                tool_call_id = msg.get("tool_call_id", "")
+                if tool_call_id:
+                    lines.append(f"(tool_call_id: {tool_call_id})")
             if isinstance(content, list) and content and isinstance(content[0], dict):
                 lines.append(_format_structured_content(content))
             else:
@@ -453,18 +509,48 @@ class AiChatContentview(Contentview):
         lines.append(f"Model: {model}")
         if usage:
             lines.append(f"Tokens: {_format_usage_openai(usage)}")
+
+        # Collect finish_reason from first choice for metadata
+        first_finish = ""
+        if obj.get("choices"):
+            first_finish = obj["choices"][0].get("finish_reason", "")
+        if first_finish:
+            lines.append(f"Stop Reason: {first_finish}")
+
         lines.append(_divider())
 
         for choice in obj.get("choices", []):
             msg = choice.get("message", choice.get("delta", {}))
             role = msg.get("role", "assistant")
             content = msg.get("content", "")
-            finish_reason = choice.get("finish_reason", "")
+            refusal = msg.get("refusal", "")
+            tool_calls = msg.get("tool_calls")
+            function_call = msg.get("function_call")
+
             lines.append(_role_label(role))
             if content:
                 lines.append(_format_content(content))
-            if finish_reason:
-                lines.append(f"(finish_reason: {finish_reason})")
+            if refusal:
+                lines.append(f"[Refusal] {refusal}")
+
+            # Structured tool_calls
+            if tool_calls and isinstance(tool_calls, list):
+                lines.extend(_format_openai_tool_calls(tool_calls))
+
+            # Legacy function_call
+            if function_call and isinstance(function_call, dict):
+                fc_name = function_call.get("name", "unknown")
+                fc_args = function_call.get("arguments", "{}")
+                lines.append(f"── Tool Use: {fc_name} ──")
+                try:
+                    parsed = json.loads(fc_args)
+                    lines.append(
+                        json.dumps(parsed, indent=2, ensure_ascii=False)
+                    )
+                except (ValueError, TypeError):
+                    lines.append(fc_args)
+                lines.append(_divider())
+
             lines.append(_divider())
 
         return "\n".join(lines)
@@ -516,16 +602,31 @@ class AiChatContentview(Contentview):
 
     def _prettify_stream(self, data: bytes, metadata: Metadata) -> str:
         if _is_openai_sse(data):
-            content, model = _parse_openai_stream(data)
+            content, model, tool_calls, finish_reason = (
+                _parse_openai_stream(data)
+            )
             lines = [
                 "Provider: OpenAI",
                 f"Model: {model}",
-                "[Streamed]",
-                _divider(),
-                _role_label("assistant"),
             ]
+            if finish_reason:
+                lines.append(f"Stop Reason: {finish_reason}")
+            lines.append("[Streamed]")
+            lines.append(_divider())
+            lines.append(_role_label("assistant"))
             if content:
                 lines.append(content)
+            for idx in sorted(tool_calls):
+                tc = tool_calls[idx]
+                lines.append(f"── Tool Use: {tc.name} ──")
+                try:
+                    parsed = json.loads(tc.arguments)
+                    lines.append(
+                        json.dumps(parsed, indent=2, ensure_ascii=False)
+                    )
+                except (ValueError, TypeError):
+                    lines.append(tc.arguments)
+                lines.append(_divider())
             lines.append(_divider())
             return "\n".join(lines)
 
