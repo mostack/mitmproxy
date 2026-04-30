@@ -182,6 +182,50 @@ def _format_content(content: Any) -> str:
     return str(content)
 
 
+def _format_structured_content(content: list) -> str:
+    lines: list[str] = []
+    for part in content:
+        if not isinstance(part, dict):
+            lines.append(str(part))
+            continue
+        ptype = part.get("type", "")
+        if ptype == "thinking":
+            thinking_text = part.get("thinking", "")
+            if thinking_text:
+                lines.append("── Thinking ──")
+                lines.append(thinking_text)
+                lines.append(_divider())
+        elif ptype == "text":
+            lines.append(part.get("text", ""))
+        elif ptype == "tool_use":
+            name = part.get("name", "unknown")
+            inp = part.get("input", {})
+            lines.append(f"── Tool Use: {name} ──")
+            lines.append(json.dumps(inp, indent=2, ensure_ascii=False))
+            lines.append(_divider())
+        elif ptype == "tool_result":
+            tool_id = part.get("tool_use_id", "")
+            content_val = part.get("content", "")
+            lines.append(f"── Tool Result: {tool_id} ──")
+            lines.append(str(content_val))
+            lines.append(_divider())
+        elif ptype == "image_url":
+            url = part.get("image_url", {}).get("url", "")
+            if len(url) > 100:
+                url = url[:100] + "..."
+            lines.append(f"[Image URL] {url}")
+        elif ptype == "image":
+            source = part.get("source", {})
+            media_type = source.get("media_type", "unknown")
+            lines.append(f"[Image: {media_type}]")
+        else:
+            lines.append(
+                f"[{ptype}] "
+                f"{json.dumps(part, indent=2, ensure_ascii=False)}"
+            )
+    return "\n".join(lines)
+
+
 def _format_usage_openai(usage: dict) -> str:
     parts = []
     if "prompt_tokens" in usage:
@@ -383,7 +427,10 @@ class AiChatContentview(Contentview):
             role = msg.get("role", "unknown")
             content = msg.get("content", "")
             lines.append(_role_label(role))
-            lines.append(_format_content(content))
+            if isinstance(content, list) and content and isinstance(content[0], dict):
+                lines.append(_format_structured_content(content))
+            else:
+                lines.append(_format_content(content))
             lines.append(_divider())
 
         return "\n".join(lines)
